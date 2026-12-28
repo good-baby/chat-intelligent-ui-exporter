@@ -866,6 +866,7 @@ test('each exported conversation starts inverted and preserves images in the pag
     assert.equal(button.hidden, false);
     assert.equal(button.getAttribute('aria-pressed'), 'true');
     assert.ok(w.document.documentElement.classList.contains('inverted'));
+    assert.ok(w.document.querySelector('style').textContent.includes('html.inverted .turn.user{--bubble:#cfcfcf}'));
     for (const css of [w.document.querySelector('style').textContent, dataOf(result.html).boot])
       assert.match(css, /:is\(img,svg,iframe\.ab-frame\):not\(svg \*\)\{filter:invert\(1\)\}/);
     for (const active of [false, true]) {
@@ -875,4 +876,26 @@ test('each exported conversation starts inverted and preserves images in the pag
     }
     w.close();
   }
+});
+
+test('dragging the fixed color button stays in bounds and does not toggle it', async () => {
+  const result = await runExport(chatOf('Hello'), {html:'single'});
+  const w = new JSDOM(result.html, {runScripts:'dangerously', beforeParse:w => {w.TextDecoder = TextDecoder;}}).window;
+  const button = w.document.querySelector('.invert-colors'), root = w.document.documentElement;
+  Object.defineProperties(root, {clientWidth:{value:400}, clientHeight:{value:600}});
+  Object.defineProperties(button, {offsetWidth:{value:100}, offsetHeight:{value:40}});
+  button.setPointerCapture = id => assert.equal(id, 1);
+  const event = {pointerId:1, isPrimary:true, button:0, clientX:20, clientY:20};
+  button.onpointerdown(event);
+  button.onpointermove({...event, clientX:-40, clientY:800});
+  button.onpointerup(event);
+  button.dispatchEvent(new w.MouseEvent('click', {detail:1}));
+  assert.equal(button.style.left, '8px');
+  assert.equal(button.style.top, '552px');
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+  button.onpointerdown(event);
+  button.onpointerup(event);
+  button.dispatchEvent(new w.MouseEvent('click', {detail:1}));
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  w.close();
 });

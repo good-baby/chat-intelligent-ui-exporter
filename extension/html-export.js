@@ -467,7 +467,37 @@
     const invert = document.querySelector('header.top .invert-colors');
     if (invert) {
       invert.hidden = false;
-      invert.onclick = () => {
+      // Keep a short tap distinct from a drag, even when crossing a card iframe.
+      let drag = null, moved = false;
+      const place = (x, y) => {
+        const viewport = document.documentElement;
+        const clamp = (n, max) => Math.max(8, Math.min(n, max - 8));
+        invert.style.left = clamp(x, viewport.clientWidth - invert.offsetWidth) + 'px';
+        invert.style.top = clamp(y, viewport.clientHeight - invert.offsetHeight) + 'px';
+        invert.style.right = 'auto';
+      };
+      invert.onpointerdown = e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        const {left, top} = invert.getBoundingClientRect();
+        drag = {id:e.pointerId, x:e.clientX, y:e.clientY, left, top};
+        moved = false;
+        invert.setPointerCapture(e.pointerId);
+      };
+      invert.onpointermove = e => {
+        if (!drag || drag.id !== e.pointerId) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        moved = true;
+        place(drag.left + dx, drag.top + dy);
+      };
+      invert.onlostpointercapture = invert.onpointercancel = invert.onpointerup = e => {
+        if (drag && drag.id === e.pointerId) drag = null;
+      };
+      addEventListener('resize', () => {
+        if (invert.style.left) place(invert.offsetLeft, invert.offsetTop);
+      });
+      invert.onclick = e => {
+        if (moved && e.detail) return;
         const active = document.documentElement.classList.toggle('inverted');
         invert.setAttribute('aria-pressed', String(active));
         for (const {frame} of frames) frame.contentWindow?.postMessage({type:'dil:invert', inverted:active}, '*');
@@ -668,10 +698,17 @@ body{margin:0;background:#fff;color:var(--text);font:16px/26px ui-sans-serif,-ap
   /* The filter turns 243 into 12 on both the page and the empty viewport. */
   html.inverted{filter:invert(1);min-height:100%;--export-media-filter:invert(1)}
   html.inverted,html.inverted body{background:rgb(243, 243, 243)}
+  /* User bubbles #303030, code #242424 and quote rules #555 after inversion. */
+  html.inverted .turn.user{--bubble:#cfcfcf}
+  html.inverted .turn.assistant{--code:#dbdbdb}
+  html.inverted .turn.assistant .md code:not(pre code){background:var(--code)}
+  html.inverted .turn.assistant .md blockquote::before{background:#aaa}
   ${preserveMedia}
 }
 @media print{.invert-colors{display:none}}
-.invert-colors{float:right;margin:0 0 6px 12px;padding:6px 12px;border:1px solid var(--border);border-radius:20px;background:transparent;color:inherit;font:500 14px/20px system-ui;cursor:pointer}
+@media screen and (max-width:1200px){.page:has(.invert-colors:not([hidden])){padding-top:72px}}
+.invert-colors{position:fixed;top:16px;right:16px;z-index:20;width:max-content;max-width:calc(100% - 24px);touch-action:none;user-select:none;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:9px 12px;border:1px solid var(--border);border-radius:20px;background:#fff;color:inherit;font:500 14px/20px system-ui;cursor:pointer}
+.invert-colors:active{cursor:grabbing}
 .invert-colors::before{content:"";display:inline-block;width:13px;height:13px;border:1px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%);vertical-align:-2px;margin-right:6px}
 .invert-colors:hover,.invert-colors[aria-pressed=true]{background:var(--bubble)}
 header.top h1{overflow-wrap:anywhere}
