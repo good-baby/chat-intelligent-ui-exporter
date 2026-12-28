@@ -426,6 +426,7 @@
   'html.imageNotSaved': '[Изображение не сохранено]',
   'html.imageNotSavedNamed': '[Изображение не сохранено: {0}]',
   'html.exportedAt': 'Экспортировано {0}',
+  'html.invertColors': 'Инвертировать цвета',
   'html.settings': 'Настройки экспорта',
   'html.setWhere': 'Изменить в экспортёре: {0}',
   'html.set.web': 'Изображения из сети',

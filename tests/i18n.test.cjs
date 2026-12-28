@@ -218,7 +218,7 @@ test('exports in each language carry its fixed words and none of the Chinese one
       assert.ok(sections.source.startsWith('https://chatgpt.com/'), `${name} ${locale}: the PDF finds the source line`);
       assert.ok(sections.sections.some(s => s.role === 'assistant'), `${name} ${locale}: the PDF finds the answers`);
       if (raw.mapping && Object.values(raw.mapping).some(n => n.message?.author?.role === 'user')) assert.ok(sections.sections.some(s => s.role === 'user' && s.label === I18n.t('md.roleUser')), `${name} ${locale}: the PDF finds the prompts`);
-      assert.match(html.html, new RegExp(`<html lang="${I18n.tag}">`));
+      assert.match(html.html, new RegExp(`<html lang="${I18n.tag}" class="inverted">`));
       if (locale.startsWith('zh')) continue;
       // A fixed word may appear only as often as the chat itself has it (the title is written twice:
       // the properties and the heading, or <title> and <h1>).

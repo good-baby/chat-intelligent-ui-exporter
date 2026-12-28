@@ -426,6 +426,7 @@
   'html.imageNotSaved': '〔图片未保存〕',
   'html.imageNotSavedNamed': '〔图片未保存：{0}〕',
   'html.exportedAt': '导出于 {0}',
+  'html.invertColors': '反转颜色',
   'html.settings': '导出设置',
   'html.setWhere': '在导出器里改：{0}',
   'html.set.web': '网络图片',

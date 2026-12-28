@@ -857,3 +857,22 @@ test('generated pictures: one alone by its shape, two or more as one large and a
   buttons[2].click();
   assert.deepEqual([...win.document.querySelectorAll('.gen-main figure')].map(f => f.classList.contains('on')), [false, false, true]);
 });
+
+test('each exported conversation starts inverted and preserves images in the page and card frames', async () => {
+  for (const html of ['single', 'folder']) {
+    const result = await runExport(chatOf('Hello'), {html});
+    const w = new JSDOM(result.html, {runScripts:'dangerously', beforeParse:w => {w.TextDecoder = TextDecoder;}}).window;
+    const button = w.document.querySelector('.invert-colors');
+    assert.equal(button.hidden, false);
+    assert.equal(button.getAttribute('aria-pressed'), 'true');
+    assert.ok(w.document.documentElement.classList.contains('inverted'));
+    for (const css of [w.document.querySelector('style').textContent, dataOf(result.html).boot])
+      assert.match(css, /:is\(img,svg,iframe\.ab-frame\):not\(svg \*\)\{filter:invert\(1\)\}/);
+    for (const active of [false, true]) {
+      button.click();
+      assert.equal(button.getAttribute('aria-pressed'), String(active));
+      assert.equal(w.document.documentElement.classList.contains('inverted'), active);
+    }
+    w.close();
+  }
+});

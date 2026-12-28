@@ -426,6 +426,7 @@
   'html.imageNotSaved': '[Image non enregistrée]',
   'html.imageNotSavedNamed': '[Image non enregistrée : {0}]',
   'html.exportedAt': 'Exporté le {0}',
+  'html.invertColors': 'Inverser les couleurs',
   'html.settings': 'Paramètres d’export',
   'html.setWhere': 'À modifier dans l’exporteur : {0}',
   'html.set.web': 'Images web',

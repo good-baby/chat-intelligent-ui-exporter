@@ -378,7 +378,10 @@
   }
 
   // The frame every card runs in: it asks the page for the renderer and its card, then runs it.
-  const CARD_BOOT = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style></head><body><div id="root"></div><script>'
+  // Undo the page filter once per picture, including pictures inside sandboxed cards.
+  const preserveMedia = 'html.inverted :is(img,svg,iframe.ab-frame):not(svg *){filter:invert(1)}';
+  const CARD_BOOT = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}@media screen{' + preserveMedia + '}</style></head><body><div id="root"></div><script>'
+    + 'addEventListener("message",function(e){if(e.source===parent && (e.data?.type==="dil:init" || e.data?.type==="dil:invert"))document.documentElement.classList.toggle("inverted",!!e.data.inverted);});'
     + 'addEventListener("message",function boot(e){var d=e.data;if(!d||d.type!=="dil:init"||e.source!==parent)return;removeEventListener("message",boot);'
     + 'try{(0,eval)(d.runtime);ChatExportDilRender.mountLive(d,document,parent);}catch(err){parent.postMessage({type:"dil:error",frame:d.frame,message:String(err&&err.message||err)},"*");}});'
     // A wheel turn the card has no use for is told to the page (1.3.78): the page moves itself when the browser has not moved it.
@@ -453,6 +456,23 @@
   // Runs in the exported page (not in the extension): starts the card frames and relays their
   // state, sizes the frames, draws the maps when online, and handles copy, zoom and "open".
   function pageController(gunzip) {
+    const frames = [];
+    // Frozen widgets use shadow DOM. The custom property crosses that boundary.
+    for (const widget of document.querySelectorAll('.fz')) {
+      if (!widget.shadowRoot) continue;
+      const style = document.createElement('style');
+      style.textContent = ':is(img,svg):not(svg *){filter:var(--export-media-filter,none)}';
+      widget.shadowRoot.append(style);
+    }
+    const invert = document.querySelector('header.top .invert-colors');
+    if (invert) {
+      invert.hidden = false;
+      invert.onclick = () => {
+        const active = document.documentElement.classList.toggle('inverted');
+        invert.setAttribute('aria-pressed', String(active));
+        for (const {frame} of frames) frame.contentWindow?.postMessage({type:'dil:invert', inverted:active}, '*');
+      };
+    }
     // The cards' code and data: as text, or gzipped like the runtime (unpacked here at once, by the page's own gunzip).
     const dataEl = document.getElementById('export-data');
     const data = JSON.parse(dataEl.type === 'application/gzip' ? new TextDecoder().decode(gunzip(Uint8Array.from(atob(dataEl.textContent.trim()), c => c.charCodeAt(0)))) : dataEl.textContent);
@@ -472,7 +492,6 @@
       return new TextDecoder().decode(gunzip(bytes));
     };
     const loading = (async () => {const el = document.getElementById('dil-runtime');if (!el) return null;return el.type === 'application/json' ? JSON.parse(el.textContent) : unpack(el.textContent);})().catch(() => null);
-    const frames = [];
     // The export settings in the page's head (settingsHead): opens and closes its small table.
     const settings = document.querySelector('.set-open button');
     if (settings) settings.onclick = () => {const box = document.getElementById('export-settings');box.hidden = !box.hidden;settings.setAttribute('aria-expanded', String(!box.hidden));};
@@ -530,7 +549,7 @@
         return;
       }
       const message = data.messages[f.msg] || {};
-      if (d.type === 'dil:hello') f.frame.contentWindow.postMessage({type:'dil:init', runtime, frame:f.id, card:f.card, dil:message.dil, images:{...shown(), ...message.images}, blocks:message.blocks, text:data.dilText, rest:data.rest}, '*');
+      if (d.type === 'dil:hello') f.frame.contentWindow.postMessage({type:'dil:init', inverted:document.documentElement.classList.contains('inverted'), runtime, frame:f.id, card:f.card, dil:message.dil, images:{...shown(), ...message.images}, blocks:message.blocks, text:data.dilText, rest:data.rest}, '*');
       else if (d.type === 'dil:ready') f.ready = true;
       else if (d.type === 'dil:size' && d.height > 0) {f.frame.style.height = Math.ceil(d.height) + 'px';if (f.ready) f.host.classList.add('live');}
       else if (d.type === 'dil:wheel') wheelFromCard(d);
@@ -645,6 +664,17 @@
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--text);font:16px/26px ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";-webkit-font-smoothing:antialiased}
 .page{max-width:808px;margin:0 auto;padding:32px 20px 96px}
+@media screen{
+  /* The filter turns 243 into 12 on both the page and the empty viewport. */
+  html.inverted{filter:invert(1);min-height:100%;--export-media-filter:invert(1)}
+  html.inverted,html.inverted body{background:rgb(243, 243, 243)}
+  ${preserveMedia}
+}
+@media print{.invert-colors{display:none}}
+.invert-colors{float:right;margin:0 0 6px 12px;padding:6px 12px;border:1px solid var(--border);border-radius:20px;background:transparent;color:inherit;font:500 14px/20px system-ui;cursor:pointer}
+.invert-colors::before{content:"";display:inline-block;width:13px;height:13px;border:1px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%);vertical-align:-2px;margin-right:6px}
+.invert-colors:hover,.invert-colors[aria-pressed=true]{background:var(--bubble)}
+header.top h1{overflow-wrap:anywhere}
 header.top{border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:8px}header.top h1{font-size:26px;line-height:1.3;margin:0 0 8px;font-weight:600}
 .meta{margin:0;color:var(--muted);font-size:13px;line-height:1.7;overflow-wrap:anywhere}.meta a{color:inherit}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -965,7 +995,7 @@ footer.notes{margin-top:48px;border-top:1px solid var(--border);padding-top:16px
     // verifier (verify/) reads it. input.timing is asked now, when the page is done.
     let timing = null;try {timing = typeof input.timing === 'function' ? input.timing() : input.timing || null;} catch {}
     const html = `<!doctype html>
-${PACK_NOTE}<html lang="${I18n.tag}">
+${PACK_NOTE}<html lang="${I18n.tag}" class="inverted">
 <head>
 <meta charset="utf-8">${input.run ? `<meta name="export-run" content="${escapeHtml(input.run)}">` : ''}
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -975,7 +1005,7 @@ ${PACK_NOTE}<html lang="${I18n.tag}">
 </head>
 <body${input.codeScroll === false ? ' class="code-full"' : ''}>
 <div class="page">
-<header class="top"><h1>${escapeHtml(title)}</h1><p class="meta">${escapeHtml(t('md.source', '\u0001')).replace('\u0001', `<a href="${escapeHtml(/^https?:/i.test(input.url || '') ? input.url : '#')}" target="_blank" rel="noopener noreferrer">${escapeHtml(input.url || '')}</a>`)}<br>${escapeHtml(t('html.exportedAt', when.replace('T', ' ').replace(/\.\d+Z$/, ' UTC')))} · Chat &amp; Intelligent UI Exporter for ChatGPT ${escapeHtml(input.version || '')}${head.button}</p>${head.box}</header>
+<header class="top"><button type="button" class="invert-colors" aria-pressed="true" hidden>${escapeHtml(t('html.invertColors'))}</button><h1>${escapeHtml(title)}</h1><p class="meta">${escapeHtml(t('md.source', '\u0001')).replace('\u0001', `<a href="${escapeHtml(/^https?:/i.test(input.url || '') ? input.url : '#')}" target="_blank" rel="noopener noreferrer">${escapeHtml(input.url || '')}</a>`)}<br>${escapeHtml(t('html.exportedAt', when.replace('T', ' ').replace(/\.\d+Z$/, ' UTC')))} · Chat &amp; Intelligent UI Exporter for ChatGPT ${escapeHtml(input.version || '')}${head.button}</p>${head.box}</header>
 <main>
 ${sections}
 </main>

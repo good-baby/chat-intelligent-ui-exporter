@@ -426,6 +426,7 @@
   'html.imageNotSaved': '[이미지가 저장되지 않음]',
   'html.imageNotSavedNamed': '[이미지가 저장되지 않음: {0}]',
   'html.exportedAt': '내보낸 시각 {0}',
+  'html.invertColors': '색상 반전',
   'html.settings': '내보내기 설정',
   'html.setWhere': '내보내기 도구에서 변경: {0}',
   'html.set.web': '웹 이미지',

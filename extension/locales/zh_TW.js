@@ -426,6 +426,7 @@
   'html.imageNotSaved': '〔圖片未儲存〕',
   'html.imageNotSavedNamed': '〔圖片未儲存：{0}〕',
   'html.exportedAt': '匯出於 {0}',
+  'html.invertColors': '反轉顏色',
   'html.settings': '匯出設定',
   'html.setWhere': '在匯出器裡改：{0}',
   'html.set.web': '網路圖片',

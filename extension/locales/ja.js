@@ -426,6 +426,7 @@
   'html.imageNotSaved': '〔画像は保存されていません〕',
   'html.imageNotSavedNamed': '〔画像は保存されていません：{0}〕',
   'html.exportedAt': 'エクスポート日時 {0}',
+  'html.invertColors': '色を反転',
   'html.settings': 'エクスポート設定',
   'html.setWhere': 'エクスポーターで変更：{0}',
   'html.set.web': 'ウェブ画像',
