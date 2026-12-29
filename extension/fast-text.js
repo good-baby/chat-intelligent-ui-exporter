@@ -78,7 +78,9 @@
       const lines=part.split('\n'),row=i=>i<lines.length&&(/^\s*\|/.test(lines[i])||(i===0&&midRow));let repaired=owed;owed=false;
       for(let i=0;i<lines.length;i++) {
         if(!row(i)){if(repaired){lines[i]=`\n> ${t('md.tableRepaired')}\n${lines[i]}`;repaired=false;}continue;}
-        lines[i]=lines[i].replace(/(`+)([^`\n]*\|[^`\n]*)\1/g,(_,ticks,literal)=>{
+        lines[i]=lines[i].replace(/(`+)([^`\n]*)\1/g,(span,ticks,literal)=>{
+          // Consume plain spans too, so the separator between two code cells stays outside both.
+          if(!literal.includes('|'))return span;
           repaired=true;needsTableUI=true;uiReasons.add('table-literal');
           // In a table "\|" is how Markdown writes a pipe: the cell shows the pipe alone. Any other backslash
           // goes as &#92; ("\&#124;" was read as an escaped "&", and viewers showed "&#124;").

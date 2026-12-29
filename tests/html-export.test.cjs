@@ -900,3 +900,23 @@ test('dragging the fixed color button stays in bounds and does not toggle it', a
   assert.equal(button.getAttribute('aria-pressed'), 'false');
   w.close();
 });
+
+test('adjacent inline code headers preserve all columns of the junction comparison', async () => {
+  const rows = ['| 特性 | 目录联接 **`/J`** | 目录符号链接 **`/D`** |', '| --- | --- | --- |',
+    '| 作用对象 | 目录 | 目录 |', '| 跨本地卷 | 支持 | 支持 |', '| 网络 UNC 路径 | 不支持 | 支持 |',
+    '| 相对路径 | 不支持 | 支持 |', '| 创建权限 | 通常无需管理员权限 | 通常需要特殊权限或开发者模式 |',
+    '| NTFS 支持 | 是 | 是 |', '| 底层机制 | Reparse Point | Reparse Point |'];
+  for (const [html, lines] of [['single', rows.map(s => s.replaceAll('**', ''))],
+    ['folder', rows], ['single', rows.map((s, i) => '\\' + s + (i < rows.length - 1 ? '\\' : ''))]]) {
+    const md = lines.join('\n');
+    const doc = page((await runExport(chatOf(md + '\n\nAfter\n\n~~~\n' + md + '\n~~~'), {html})).html);
+    const table = doc.querySelector('.table-wrap table');
+    assert.ok(table, doc.querySelector("main").innerHTML);
+    assert.deepEqual([...table.querySelectorAll('th code')].map(c => c.textContent), ['/J', '/D']);
+    assert.equal(table.rows.length, 8);
+    for (const tr of table.rows) assert.equal(tr.cells.length, 3);
+    assert.equal(table.rows[5].cells[2].textContent.trim(), '通常需要特殊权限或开发者模式');
+    assert.equal(table.parentElement.nextElementSibling.textContent.trim(), 'After');
+    assert.ok(doc.querySelector('pre').textContent.includes('| --- |'));
+  }
+});

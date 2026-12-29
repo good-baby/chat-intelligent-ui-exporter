@@ -353,10 +353,22 @@
     // A row of a card's table wrote "|" and "\|" as \vert and \Vert (dil-render toMarkdown): here they are given back,
     // so the formula's source is the one ChatGPT's page has (the same TeX).
     const inFormula = s => s.replace(/\\?\|/g, '\uE0FC').replace(/\\([Vv])ert(?![A-Za-z]) ?/g, (x, v) => v === 'V' ? '\\\uE0FC' : '\uE0FC');
+    // Scan every code span, including those without pipes, so two adjacent cells stay separate.
+    const inCode = s => s.replace(/\\?\|/g, '\uE0FD');
     const tableRow = (row, columns) => R.rowPipes(row
-      .replace(/<code>([^<`\n]*?#124;[^<`\n]*?)<\/code>/g, (x, s) => `\`${s.replace(/&amp;/g, '&').replace(/\\?&#124;/g, '\uE0FD').replace(/&#92;/g, '\\').replace(/&lt;/g, '<').replace(/&gt;/g, '>')}\``)
-      .replace(/(`+)([^`\n]*\|[^`\n]*)\1/g, (x, ticks, s) => ticks + s.replace(/\\?\|/g, '\uE0FD') + ticks), columns, {formula, inFormula});
-    md.use({tokenizer:R.tableReader(lib, tableRow)});
+      .replace(/<code>([^<`\n]*?#124;[^<`\n]*?)<\/code>/g, (x, s) => `\`${s.replace(/&amp;/g, '&').replace(/\\?&#124;/g, '\uE0FD').replace(/&#92;/g, '\\').replace(/&lt;/g, '<').replace(/&gt;/g, '>')}\``), columns, {formula, inFormula, inCode});
+    const reader = R.tableReader(lib, tableRow);
+    md.use({tokenizer:{table(src) {
+      // Copied Markdown may escape each opening pipe and end each row with a hard break.
+      // Only retry complete, framed rows with a separator. Keep the original lexer offsets.
+      if (!/^ {0,3}\\\|[^\n]*\|\\?[ \t]*\n {0,3}\\\|[ :\t|-]+\|\\?[ \t]*(?:\n|$)/.test(src)) return reader.table.call(this, src);
+      const block = /^(?: {0,3}\\\|[^\n]*\|\\?[ \t]*(?:\n|$))+/.exec(src)[0];
+      const clean = block.replace(/^ {0,3}\\\|/gm, '|').replace(/\|\\[ \t]*$/gm, '|');
+      const token = reader.table.call(this, clean);
+      if (!token || token.raw.length !== clean.length) return false;
+      token.raw = block;
+      return token;
+    }}});
     const note = `\n\n> ${t('md.tableRepaired')}`;
     return text => md.parse(text.split(note).join('')).replace(/[\uE0FD\uE0FC]/g, '|').replace(/\uE0FE</g, '&lt;').replace(/\uE0FE/g, '');
   }
@@ -706,6 +718,7 @@ body{margin:0;background:#fff;color:var(--text);font:16px/26px ui-sans-serif,-ap
   html.inverted .turn.assistant{--code:#dbdbdb}
   html.inverted .turn.assistant .md code:not(pre code){background:var(--code)}
   html.inverted .turn.assistant .md blockquote::before{background:#aaa}
+  html.inverted .md tr{border-bottom-color:#c7c7c7}
   ${preserveMedia}
 }
 @media print{.invert-colors{display:none}}
