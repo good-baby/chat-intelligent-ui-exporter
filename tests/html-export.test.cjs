@@ -867,6 +867,7 @@ test('each exported conversation starts inverted and preserves images in the pag
     assert.equal(button.getAttribute('aria-pressed'), 'true');
     assert.ok(w.document.documentElement.classList.contains('inverted'));
     assert.ok(w.document.querySelector('style').textContent.includes('html.inverted .turn.user{--bubble:#cfcfcf}'));
+    assert.ok(w.document.querySelector("style").textContent.includes("html.inverted{color-scheme:dark;scrollbar-color:#686868 #0c0c0c}"));
     for (const css of [w.document.querySelector('style').textContent, dataOf(result.html).boot])
       assert.match(css, /:is\(img,svg,iframe\.ab-frame\):not\(svg \*\)\{filter:invert\(1\)\}/);
     for (const active of [false, true]) {

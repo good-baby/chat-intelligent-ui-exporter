@@ -696,6 +696,9 @@ body{margin:0;background:#fff;color:var(--text);font:16px/26px ui-sans-serif,-ap
 .page{max-width:808px;margin:0 auto;padding:32px 20px 96px}
 @media screen{
   /* The filter turns 243 into 12 on both the page and the empty viewport. */
+  /* The viewport scrollbar is outside the root filter. Nested scrollbars are inverted with the content. */
+  html.inverted{color-scheme:dark;scrollbar-color:#686868 #0c0c0c}
+  html.inverted body{color-scheme:light;scrollbar-color:auto}
   html.inverted{filter:invert(1);min-height:100%;--export-media-filter:invert(1)}
   html.inverted,html.inverted body{background:rgb(243, 243, 243)}
   /* User bubbles #303030, code #242424 and quote rules #555 after inversion. */
