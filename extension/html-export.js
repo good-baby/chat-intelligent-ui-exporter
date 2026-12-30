@@ -177,11 +177,43 @@
     out.removeAttribute('class');out.setAttribute('role', 'img');
     return out.outerHTML;
   }
+  // VS Code's HTML outline uses tag#id.class, not the text between tags.
+  // Keep labels short enough to scan in the sidebar.
+  function outlineId(prefix, text) {
+    const label = Array.from(text.slice(0, 256).normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-'))
+      .slice(0, 56).join('').replace(/^-|-$/g, '');
+    return label ? prefix + '-' + label : prefix;
+  }
+
   // After the filter (so the buttons made here stay): task lists get round marks in place of the
   // browser's checkboxes, and a Mermaid code block whose diagram was taken from the page shows the
   // diagram, with its code one click away, as ChatGPT's own "Show source" / "Preview".
-  function polish(html, doc, nonce, diagrams) {
+  function polish(html, doc, nonce, diagrams, headingIds) {
     const tpl = doc.createElement('template');tpl.innerHTML = html;const content = tpl.content;
+    if (headingIds) {
+      for (const el of content.querySelectorAll('[id]')) headingIds.set(el.id, 1);
+      // H1 is the document title, H2 the prompt. Answers often start with Markdown ##.
+      const headings = [...content.querySelectorAll('h1,h2,h3,h4,h5,h6')];
+      const levels = [...new Set(headings.map(h => h.localName))].sort();
+      for (let heading of headings) {
+        const tag = 'h' + Math.min(6, 3 + levels.indexOf(heading.localName));
+        if (heading.localName !== tag) {
+          const replacement = doc.createElement(tag);
+          for (const attr of [...heading.attributes]) replacement.setAttributeNode(attr.cloneNode());
+          replacement.dataset.originalLevel = heading.localName;
+          replacement.append(...heading.childNodes);
+          heading.replaceWith(replacement);
+          heading = replacement;
+        }
+        if (heading.id) continue;
+        const base = outlineId('heading', heading.textContent);
+        let id = base, n = headingIds.get(base) || 1;
+        while (headingIds.has(id)) id = base + '-' + ++n;
+        headingIds.set(base, n);
+        headingIds.set(id, 1);
+        heading.id = id;
+      }
+    }
     for (const box of content.querySelectorAll('li > input[type=checkbox]:first-child, li > p:first-child > input[type=checkbox]:first-child')) {
       if (box.previousSibling?.textContent.trim()) continue;
       const li = box.closest('li'), mark = doc.createElement('span'), body = doc.createElement('div');
@@ -386,7 +418,16 @@
       else lines.push(line);
     }
     const text = lines.join('\n').replace(/^\n+|\s+$/g, '');
-    return `${chips.length ? `<div class="attachments">${chips.join('')}</div>` : ''}${pictures.length ? `<div class="user-images">${pictures.join('')}</div>` : ''}${text ? `<div class="bubble">${escapeHtml(text)}</div>` : ''}`;
+    // Make the visible prompt the parent heading without duplicating long messages.
+    let bubble = escapeHtml(text);
+    if (text && ctx.turn && !ctx.turn.preview) {
+      const preview = /^.{1,80}/u.exec(text)?.[0] || '';
+      if (preview.trim()) {
+        ctx.turn.preview = preview;
+        bubble = `<h2>${escapeHtml(preview)}</h2>${escapeHtml(text.slice(preview.length))}`;
+      }
+    }
+    return `${chips.length ? `<div class="attachments">${chips.join('')}</div>` : ''}${pictures.length ? `<div class="user-images">${pictures.join('')}</div>` : ''}${text ? `<div class="bubble">${bubble}</div>` : ''}`;
   }
 
   // The frame every card runs in: it asks the page for the renderer and its card, then runs it.
@@ -732,6 +773,7 @@ header.top{border-bottom:1px solid var(--border);padding-bottom:16px;margin-bott
 .meta{margin:0;color:var(--muted);font-size:13px;line-height:1.7;overflow-wrap:anywhere}.meta a{color:inherit}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .turn{margin:40px 0}.turn.user{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.bubble>h2{display:inline;font:inherit;margin:0}
 .bubble{max-width:70%;background:var(--bubble);border-radius:22px;padding:10px 16px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere}
 .attachments,.user-images{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:78%}
 .chip{display:inline-flex;align-items:center;gap:6px;max-width:320px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.4;color:inherit;text-decoration:none;background:#fff;overflow-wrap:anywhere}a.chip:hover{background:#f9f9f9}
@@ -742,6 +784,7 @@ header.top{border-bottom:1px solid var(--border);padding-bottom:16px;margin-bott
 /* A table, a list or a card drawn in the text by the card renderer keeps that renderer's spacing. */
 .md .dil-root p{margin:0}.md .dil-root .lst{margin:0;padding-left:28px}.md .dil-root .lst li{margin:2px 0;padding-left:0}.md .dil-root .lst-m{padding:0;list-style:none}.md .dil-root .lst-m>li{margin:0}.md .rich{margin-top:16px}.md .rich .tbl th,.md .rich .tbl td{padding:10px 8px 10px 0;vertical-align:middle}
 .md h3,.md h4,.md h5,.md h6{margin:24px 0 0;line-height:28px;font-weight:600}.md h3{font-size:20px}.md h4{font-size:18px}.md h5{font-size:16px}.md h6{font-size:15px;color:var(--muted)}.md :is(h3,h4,h5,h6)+*{margin-top:8px}.md :is(h3,h4,h5,h6)+:is(h3,h4,h5,h6){margin-top:14px}
+.md [data-original-level="h4"]{font-size:18px}.md [data-original-level="h5"]{font-size:16px}.md [data-original-level="h6"]{font-size:15px;color:var(--muted)}
 .md ul,.md ol{margin:8px 0 0;padding-left:32px}.md ul{list-style-type:disc}.md li{margin:0 0 0 -4px;padding-left:4px}.md li>p{margin:0}.md li>p+p{margin-top:8px}.md li>ul,.md li>ol{margin:8px 0 0}
 .md :is(.math-block,.table-wrap,.codeblock,.card-host,.diagram)+:is(ul,ol){margin-top:16px}
 /* Task lists: round marks, no bullets. */
@@ -882,10 +925,10 @@ footer.notes{margin-top:48px;border-top:1px solid var(--border);padding-top:16px
     const used = new Set();
     const resolve = href => {let path = href;try {path = decodeURI(href);} catch {}const asset = byPath.get(path) || byPath.get(href);if (!asset) return null;used.add(asset.path);return single ? inline.get(asset.path) : asset.path;};
     const messages = [], mapPlaces = [], madeIds = new Set();let onlineMaps = 0, cards = 0, appFrames = 0, maps = 0, diagrams = 0, formulas = 0, widgets = 0;
-    const body = [];let turn = null;
+    const body = [], headingIds = new Map();let turn = null;
     for (const item of input.items) {
       if (!turn || turn.role !== item.role) body.push(turn = {role:item.role, parts:[]});
-      if (item.role === 'user') {turn.parts.push(userHtml(item.md, {resolve}));continue;}
+      if (item.role === 'user') {turn.parts.push(userHtml(item.md, {resolve, turn}));continue;}
       // Per message: its program, the pictures its cards show (small copies, as data URLs in
       // both forms so the frames look the same) and its AppBlocks.
       const k = messages.length, blocks = item.dil ? R.appBlocks(item.dil, item.contentReferences) : [];
@@ -926,7 +969,7 @@ footer.notes{margin-top:48px;border-top:1px solid var(--border);padding-top:16px
       // of ChatGPT's opened or scrolled for it); a block it cannot draw keeps its code.
       const rendered = toHtml(md);let drawn = Array.isArray(item.diagrams) && item.diagrams.length === (ctx.diagramCount || 0) ? item.diagrams : null;
       if (!drawn && ctx.diagramCount && item.role !== 'user' && input.drawDiagrams) try {const own = await input.drawDiagrams(ctx.diagramSources);if (Array.isArray(own) && own.length === ctx.diagramCount) drawn = own;} catch {}
-      let html = polish(sanitize(rendered, doc, nonce), doc, nonce, drawn);
+      let html = polish(sanitize(rendered, doc, nonce), doc, nonce, drawn, headingIds);
       formulas += ctx.formulas || 0;
       diagrams += (html.match(/<div class="diagram">/g) || []).length;
       // A code block's buttons (wrap long lines, copy) go in after the filter, which drops every button.
@@ -1015,7 +1058,19 @@ footer.notes{margin-top:48px;border-top:1px solid var(--border);padding-top:16px
     }
     // Messages without cards still take a slot so data-msg indexes stay simple.
     const title = String(input.title || 'ChatGPT').replace(/\s+/g, ' ').trim() || 'ChatGPT';
-    const sections = body.map(turn => `<section class="turn ${turn.role === 'user' ? 'user' : 'assistant'}"><h2 class="sr-only">${escapeHtml(turn.role === 'user' ? input.roles?.user || t('md.roleUser') : input.roles?.assistant || 'ChatGPT')}</h2>${turn.parts.join('\n')}</section>`).join('\n');
+    // Group the same exchange in both a DOM outline and a heading-based outline.
+    const exchanges = [];
+    for (const [index, turn] of body.entries()) {
+      const user = turn.role === 'user', role = user ? input.roles?.user || t('md.roleUser') : input.roles?.assistant || 'ChatGPT';
+      const starts = user || !index;
+      if (starts) exchanges.push({id:outlineId('qa-' + (exchanges.length + 1), turn.preview || role), parts:[]});
+      const id = outlineId('turn-' + (index + 1), role + ' ' + (turn.preview || ''));
+      const label = starts && !turn.preview ? 'h2' : 'span';
+      exchanges[exchanges.length - 1].parts.push(`<section id="${id}" class="turn ${user ? 'user' : 'assistant'}"><${label} class="sr-only">${escapeHtml(role)}</${label}>
+${turn.parts.join('\n')}
+</section>`);
+    }
+    const sections = exchanges.map(({id, parts}) => `<article id="${id}">\n${parts.join('\n')}\n</article>`).join('\n');
     const inPage = usable.filter(a => used.has(a.path)), web = inPage.filter(a => a.kind === 'ui-image'), own = inPage.filter(a => madeIds.has(a.fileId)), left = input.items.some(i => i.leftOut);
     const head = settingsHead({web:web.length || left ? {left, small:web.some(a => a.shrunk)} : null, made:own.length ? {small:own.some(a => a.shrunk), packed:own.some(a => a.packed)} : null,
       prose:input.items.some(i => (i.keptHtml || []).some(tag => worksHere(tag, doc))), map:onlineMaps ? 'on' : maps && !input.maps ? 'off' : null});
@@ -1058,7 +1113,9 @@ ${PACK_NOTE}<html lang="${I18n.tag}" class="inverted">
 </head>
 <body${input.codeScroll === false ? ' class="code-full"' : ''}>
 <div class="page">
-<header class="top"><button type="button" class="invert-colors" aria-pressed="true" hidden>${escapeHtml(t('html.invertColors'))}</button><h1>${escapeHtml(title)}</h1><p class="meta">${escapeHtml(t('md.source', '\u0001')).replace('\u0001', `<a href="${escapeHtml(/^https?:/i.test(input.url || '') ? input.url : '#')}" target="_blank" rel="noopener noreferrer">${escapeHtml(input.url || '')}</a>`)}<br>${escapeHtml(t('html.exportedAt', when.replace('T', ' ').replace(/\.\d+Z$/, ' UTC')))} · Chat &amp; Intelligent UI Exporter for ChatGPT ${escapeHtml(input.version || '')}${head.button}</p>${head.box}</header>
+<header class="top"><button type="button" class="invert-colors" aria-pressed="true" hidden>${escapeHtml(t('html.invertColors'))}</button>
+<h1 id="${outlineId('title', title)}">${escapeHtml(title)}</h1>
+<p class="meta">${escapeHtml(t('md.source', '\u0001')).replace('\u0001', `<a href="${escapeHtml(/^https?:/i.test(input.url || '') ? input.url : '#')}" target="_blank" rel="noopener noreferrer">${escapeHtml(input.url || '')}</a>`)}<br>${escapeHtml(t('html.exportedAt', when.replace('T', ' ').replace(/\.\d+Z$/, ' UTC')))} · Chat &amp; Intelligent UI Exporter for ChatGPT ${escapeHtml(input.version || '')}${head.button}</p>${head.box}</header>
 <main>
 ${sections}
 </main>

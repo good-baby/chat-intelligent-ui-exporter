@@ -920,3 +920,37 @@ test('adjacent inline code headers preserve all columns of the junction comparis
     assert.ok(doc.querySelector('pre').textContent.includes('| --- |'));
   }
 });
+
+test('HTML outline labels are present in source for both export formats', async () => {
+  const chat = chatOf('## 目录联接与**符号链接**\n\n### Use `/J`\n\n## 目录联接与符号链接');
+  chat.title = '介绍目录联接';
+  chat.mapping.u.message.content.parts = ['如何创建目录联接？ " onclick="x'];
+  for (const html of ['single', 'folder']) {
+    const d = page((await runExport(chat, {html})).html);
+    assert.equal(d.querySelector('h1').id, 'title-介绍目录联接');
+    assert.ok(d.querySelector('section.user').id.includes('如何创建目录联接'));
+    assert.equal(d.querySelector('section.user').hasAttribute('onclick'), false);
+    assert.ok(d.querySelector('section.assistant').id.startsWith('turn-2-'));
+    assert.deepEqual([...d.querySelectorAll('h3,h4')].map(h => h.id),
+      ['heading-目录联接与符号链接', 'heading-Use-J', 'heading-目录联接与符号链接-2']);
+    assert.equal(d.querySelector('h4 code').textContent, '/J');
+  }
+});
+
+test('each prompt heads its own exchange in both DOM and heading outlines', async () => {
+  globalThis.marked = globalThis.marked || require('../extension/marked.umd.js');
+  const exporter = require('../extension/html-export.js');
+  const items = ['Godot背景图片用什么节点', '## 1. Sprite2D\n\n## 2. TextureRect',
+    'TextureRect对比Sprite2D\n请详细介绍', '## 1. 节点继承关系\n\n### 细节\n\n## 2. 核心功能对比']
+    .map((md,i) => ({md,id:String(i),role:i%2 ? 'assistant' : 'user'}));
+  for (const form of ['single','folder']) {
+    const d = page((await exporter.build({title:'Godot',form,items,document:page(''),assets:[],warnings:[]})).html);
+    const groups = [...d.querySelectorAll('main > article')];
+    assert.equal(groups.length, 2);
+    assert.deepEqual(groups.map(g => g.querySelector('h2').textContent), ['Godot背景图片用什么节点','TextureRect对比Sprite2D']);
+    assert.deepEqual(groups.map(g => [...g.querySelectorAll('h1,h2,h3,h4')].map(h => h.localName)),
+      [['h2','h3','h3'], ['h2','h3','h4','h3']]);
+    assert.equal(groups[1].querySelector('.bubble').textContent, items[2].md);
+    assert.ok(groups.every(g => g.id.includes(g.querySelector('h2').textContent) && g.querySelector('.turn.assistant')));
+  }
+});
