@@ -115,8 +115,7 @@
     {key:'btns',title:t('set.btns'),rows:[
       {key:'dockShow',label:t('set.dockShow'),tip:'dock',help:'page-buttons',value:onOff('set.dockShow.on','set.dockShow.off'),control:'switch'},
       {key:'dockPos',label:t('set.dockPos'),tip:'dockPos',help:'page-buttons',dep:true,dim:v=>!v.dockShow,value:v=>t(`set.dockPos.${v.dockPos}`),control:'select',options:[['corner',t('set.dockPos.corner')],['title',t('set.dockPos.title')],['share',t('set.dockPos.share')]]},
-      // What Chrome really bound (ctx.keys, read by mountSettings): Chrome gives the suggested
-      // Alt+Shift+E only on a first install, and a key put on its own toolbar-panel row opens that instead.
+      // Chrome manages sidebar and toolbar shortcuts separately.
       {key:'shortcut',label:t('set.shortcut'),tip:'shortcut',help:'shortcut',value:(v,ctx)=>!ctx.keys?'':ctx.keys.sidebar?t('set.shortcut.value',ctx.keys.sidebar):ctx.keys.action?t('set.shortcut.onAction',ctx.keys.action):t('set.shortcut.none'),control:'button',text:t('set.shortcut.button')},
     ]},
     {key:'adv',title:t('set.adv'),rows:[

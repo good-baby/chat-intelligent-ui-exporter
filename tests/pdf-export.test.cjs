@@ -58,7 +58,7 @@ test('"导出 PDF" posts the ZIP\'s Markdown and images to its hidden print fram
   const r = await runExport(edge('01'), {mode:'pdf'}), zip = await runExport(edge('01'), {storage:{'chatExport.yaml':'false'}});
   const folded = md => md.replace(/^> \[!NOTE\]\n> \*\*(.+)\*\*\n>\n/gm, '> [!note]- $1\n');
   assert.deepEqual(r.errors, []);assert.equal(r.opened, 'chrome-extension://x/print.html');assert.equal(r.pdfOrigin, 'chrome-extension://x');
-  assert.equal(r.pdf.type, 'pdf:document');assert.equal(r.pdf.documentTitle, `组件测试卡 - ${require('../extension/settings.js').day()}`, 'the default PDF file name is the title and the date');
+  assert.equal(r.pdf.type, 'pdf:document');assert.equal(r.pdf.documentTitle, '组件测试卡', 'the default PDF file name is the title');
   // Chrome names the PDF after the tab: the tab carries that name while the dialog is open, then gets its title back.
   assert.deepEqual(r.pdfTitles, {printing:r.pdf.documentTitle, after:'组件测试卡'});
   assert.equal(r.pdf.md, folded(zip.md));

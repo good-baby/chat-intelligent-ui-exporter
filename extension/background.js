@@ -10,7 +10,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   for (const tab of await chrome.tabs.query({url: ['https://chatgpt.com/*', 'https://chat.openai.com/*']}))
     chrome.scripting.executeScript({target: {tabId: tab.id}, files: contentFiles()}).catch(() => {});
 });
-// Alt+Shift+E (changeable in chrome://extensions/shortcuts) opens or closes the sidebar.
+// The sidebar command (configurable in chrome://extensions/shortcuts) opens or closes the sidebar.
 chrome.commands.onCommand.addListener(async command => {
   if (command !== 'toggle-sidebar') return;
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});

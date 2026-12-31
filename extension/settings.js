@@ -10,12 +10,11 @@
     saveAs:false,
     // profile (Markdown 写法): basic, Markdown any app shows; generic (GitHub 风格, the default), with GitHub's
     // alerts for what ChatGPT keeps aside; obsidian, Obsidian's own Markdown (卡片用 HTML picks HTML or none).
-    exportKind:'zip', profile:'generic', htmlForm:'single', htmlMap:true, htmlCodeScroll:true, autoClose:false,
+    exportKind:'html', profile:'generic', htmlForm:'single', htmlMap:true, htmlCodeScroll:true, autoClose:true,
     // HTML 里的图集图片: a group of pictures ChatGPT found for an answer shows three, the others folded.
     // standard: the three at 1024 px at most, the folded at 480; full: all as downloaded; shown: the
     // three, and the folded ones are left out and not downloaded (fast-content.js, dropFolded, sizeGalleries).
-    // shown is the default since 1.3.62 (2026-12-07): few readers want the folded ones.
-    htmlGallery:'shown',
+    htmlGallery:'full',
     // HTML 里的生成图片: original, a picture ChatGPT made is kept as made; small, as a JPEG of 1600 px at most.
     htmlMade:'original',
     // ChatGPT animations. learningAsk (导出原生演示时): ask on each export whether to make shared links, or
@@ -25,11 +24,11 @@
     // copied, a placeholder that says why, or only the name. learningWait (没人回答时): how long the card
     // that asks waits, counted once the pictures are found; then it goes as 不生成.
     // learningFlow: set once the settings above were moved over from 1.2 (see create).
-    learningAsk:true, learningLink:'share', learningShot:'on', learningMiss:'placeholder', learningWait:'8', learningFlow:'',
+    learningAsk:true, learningLink:'share', learningShot:'on', learningMiss:'placeholder', learningWait:'never', learningFlow:'',
     // 免滚动截图不限次数: the pictures taken from a hidden copy of the chat (fast-content.js, frameShots)
     // are limited to 5 times in 10 minutes; on, they are not. The settings ask twice before it goes on.
     frameNoLimit:false,
-    fileName:'title-date', filePrefix:'ChatGPT', fileVersion:false,
+    fileName:'title', filePrefix:'ChatGPT', fileVersion:false,
     // gallery (图集): ChatGPT shows three pictures of a group, the rest after a click. shown, only those three; box,
     // the others under them in a box; sheet, all in one picture. galleryOriginals (保留原图): every picture of the
     // cards and the groups is saved at its own size. cardText (卡片文字): a card's picture has its words under it, to copy

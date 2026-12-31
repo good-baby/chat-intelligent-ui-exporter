@@ -13,6 +13,6 @@
   },
   "cmdToggleSidebar": {
     "message": "Ouvrir / fermer le panneau latéral d’export",
-    "description": "Description of the Alt+Shift+E shortcut in chrome://extensions/shortcuts."
+    "description": "Description of the sidebar shortcut in chrome://extensions/shortcuts."
   }
 }

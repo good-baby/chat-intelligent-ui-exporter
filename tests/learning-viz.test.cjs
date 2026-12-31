@@ -393,7 +393,7 @@ test('nobody answers: the card counts 8 seconds once the pictures are searched f
       const nt = w.document.querySelector('[data-archive-owned="fast-text-ask"]')?.shadowRoot.querySelector('.nt');
       if (nt?.classList.contains('flash')) flashed = true;
       if (nt && /未操作/.test(nt.textContent)) {over = nt.querySelector('.as')?.textContent || '';info = nt.querySelector('.qt')?.textContent || '';}}};
-  const r = await runExport(vizChat(), {link:'share', ask:true, answer});
+  const r = await runExport(vizChat(), {link:'share', ask:true, answer, storage:{'chatExport.learningWait':'"8"'}});
   assert.equal(early, true, 'still asking, not flashing, after 4 seconds');assert.equal(flashed, true, 'flashed before giving up');
   assert.match(over, /原生演示链接：回到原对话/);assert.match(info, /仅你自己能打开/);
   assert.ok(!r.requests.includes('/backend-api/share/post'));assert.equal(r.md.split(LOCATE).length - 1, 3);
@@ -403,7 +403,7 @@ test('没人回答时 一直等: the card has no countdown', async () => {
   const {runExport} = require('../scripts/edge-harness.cjs');
   let bar = null, look = '';
   const answer = async card => {bar = card.querySelector('.cnt');look = card.className;card.querySelector('[data-a="no"]').click();};
-  await runExport(vizChat(), {link:'share', ask:true, answer, storage:{'chatExport.learningWait':'"never"', 'chatExport.themeColor':'"classic"'}});
+  await runExport(vizChat(), {link:'share', ask:true, answer, storage:{'chatExport.themeColor':'"classic"'}});
   assert.match(look, /\bcx\b.*\bclassic\b/, 'the card takes the 主题色 too');
   assert.equal(bar, null);
 });

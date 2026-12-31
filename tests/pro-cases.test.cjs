@@ -70,11 +70,11 @@ test('PRO-11: a scrollable DataFrame is saved as CSV with its first rows as a ta
 });
 test('PRO-07: a title ending in a newline gives a clean heading and file name', async () => {
   const raw = load('07');assert.equal(raw.title, '化工工艺教学 \n');
-  const r = await runExport(raw), day = require('../extension/settings.js').day();
+  const r = await runExport(raw);
   assert.match(r.md, /^---\ntitle: "化工工艺教学"\n[\s\S]*?\n---\n\n# 化工工艺教学\n\n## 我/);
-  assert.equal(r.filename, `化工工艺教学 - ${day}.zip`);
+  assert.equal(r.filename, `化工工艺教学.zip`);
   // The joiner in the title is left out: Chrome refuses a download name that has one.
-  assert.equal((await runExport(load('03'))).filename, `合同审查 റിപ്പോർട്ട് - ${day}.zip`);
+  assert.equal((await runExport(load('03'))).filename, `合同审查 റിപ്പോർട്ട്.zip`);
 });
 
 test('PRO-11: charts a card shows from sandbox:/mnt/data are drawn into the card and downloaded once', async () => {

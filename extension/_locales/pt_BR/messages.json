@@ -13,6 +13,6 @@
   },
   "cmdToggleSidebar": {
     "message": "Abrir / fechar a barra lateral de exportação",
-    "description": "Description of the Alt+Shift+E shortcut in chrome://extensions/shortcuts."
+    "description": "Description of the sidebar shortcut in chrome://extensions/shortcuts."
   }
 }

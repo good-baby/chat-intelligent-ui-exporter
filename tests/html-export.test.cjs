@@ -451,8 +451,7 @@ test('sources stand in one pill ("A +1"), and the code a chart came from is fold
 });
 
 test('GENUI-L2: an email in its frame, the places folded under the map, the picture group as one large and two small', async () => {
-  // HTML 里的图集图片 全部: the five folded ones are there (the default leaves them out, and reading for Markdown first may
-  // already have left them undownloaded).
+  // Full quality keeps all five folded pictures.
   const d = page((await runExport(JSON.parse(fs.readFileSync('tests/fixtures/genui-2026-12/GENUI-L2.raw.json', 'utf8')), {html:'single', storage:{'chatExport.htmlGallery':'"full"'}})).html);
   // The writing block: the subject on top, the text inside (ChatGPT: a card with the subject and the letter).
   const mail = d.querySelector('.wb.wb-email');
@@ -483,19 +482,19 @@ test('a writing block keeps plain Markdown outside the HTML export; pictures wri
 test('HTML 里的图集图片: the folded pictures of a group are left out when asked; the three shown stay', async () => {
   const raw = JSON.parse(fs.readFileSync('tests/fixtures/genui-2026-12/GENUI-L2.raw.json', 'utf8'));
   const pictures = html => (html.match(/<img\b/g) || []).length;
-  const full = (await runExport(raw, {html:'single', searchImages:true, storage:{'chatExport.htmlGallery':'"full"'}})).html, d = page((await runExport(raw, {html:'single', searchImages:true, storage:{'chatExport.htmlGallery':'"shown"'}})).html);
+  const full = (await runExport(raw, {html:'single', searchImages:true})).html, d = page((await runExport(raw, {html:'single', searchImages:true, storage:{'chatExport.htmlGallery':'"shown"'}})).html);
   assert.equal(d.querySelectorAll('.gallery.bento > img').length, 3);assert.equal(d.querySelector('.gallery-more'), null);
   assert.equal(pictures(full) - pictures(d.documentElement.outerHTML), 5);
   const settings = require('../extension/settings.js');
-  assert.equal(settings.defaults.htmlGallery, 'shown');
-  // The default is the same, and the folded pictures are not downloaded (dropFolded): none of their addresses is left in the file.
-  const plain = (await runExport(raw, {html:'single', searchImages:true})).html;
+  assert.equal(settings.defaults.htmlGallery, 'full');
+  // Reading for ZIP first still drops folded images when exporting HTML in shown-only mode.
+  const plain = (await runExport(raw, {html:'single', searchImages:true, storage:{'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"zip"'}})).html;
   assert.equal(pictures(plain), pictures(d.documentElement.outerHTML));assert.equal(page(plain).querySelector(".gallery-more"), null);
   assert.ok(fs.readFileSync('extension/fast-content.js', 'utf8').includes("shown?dropFolded(m):new Set()"));assert.deepEqual(settings.choices.htmlGallery, ['standard', 'full', 'shown']);
   // 1.3.68: with HTML chosen when the chat is read, the folded pictures are not downloaded for the cards either
   // (they were, and their small copies went into the file unseen). Every picture when asked for; a ZIP gets them all.
   const asked = async o => {const urls = [];const r = await runExport(raw, {...o, searchImages:true, setup:w => {const send = w.chrome.runtime.sendMessage;w.chrome.runtime.sendMessage = async m => {if (m?.type === 'archive:image') urls.push(m.url);return send(m);};}});return {urls, r};};
-  const kind = {'chatExport.exportKind':'"html"'};
+  const kind = {'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"html"'};
   const few = await asked({html:'single', storage:kind}), all = await asked({html:'single', storage:{...kind, 'chatExport.htmlGallery':'"full"'}}), zip = await asked({storage:kind}), plainZip = await asked({});
   // 1.3.85: a card's gallery folds its fourth and later too (4 more here, under the card's tabs).
   assert.equal(all.urls.length - few.urls.length, 9);assert.equal(pictures(few.r.html), pictures(plain));assert.equal(page(few.r.html).querySelectorAll('.gallery.bento > img').length, 3);
@@ -791,7 +790,7 @@ test('导出设置 in the head: one row for each thing a setting decided, saying
 test('导出设置, from real exports: a gallery cut to three, and the map button on or off', async () => {
   const raw = JSON.parse(fs.readFileSync('tests/fixtures/genui-2026-12/GENUI-L2.raw.json', 'utf8'));
   const head = async storage => [...page((await runExport(raw, {html:'single', searchImages:true, storage})).html).querySelectorAll('.set-box > div')].map(r => r.textContent);
-  const shown = await head({}), full = await head({'chatExport.htmlGallery':'"full"', 'chatExport.exportKind':'"html"'}), early = await head({'chatExport.exportKind':'"html"'});
+  const shown = await head({'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"zip"'}), full = await head({}), early = await head({'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"html"'});
   const web = rows => rows.find(r => r.startsWith('网络图片'));
   assert.match(web(shown), /^网络图片每组只留页面上显示的 3 张/);assert.match(web(early), /^网络图片每组只留页面上显示的 3 张/);
   assert.match(web(full), /^网络图片原图/);
@@ -805,11 +804,11 @@ test('导出设置, from real exports: a gallery cut to three, and the map butto
   const url = /"content_url":"([^"]+)"/g, folded = require('../extension/fast-text').parseTree(raw).messages.flatMap(m => m.dil ? require('../extension/fast-text').dilFoldedUrls(m.dil) : []);
   assert.ok(folded.length >= 9 && url.test(JSON.stringify(raw)));
   const held = async storage => {const d = page((await runExport(raw, {html:'single', searchImages:true, storage})).html), has = new Set([...dataOf(d).messages.flatMap(m => Object.keys(m.images || {})), ...[...d.querySelectorAll('img[data-u]')].map(i => i.dataset.u)]);return folded.filter(u => has.has(u)).length;};
-  assert.equal(await held({}), 0);assert.equal(await held({'chatExport.exportKind':'"html"'}), 0);
+  assert.equal(await held({'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"zip"'}), 0);assert.equal(await held({'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"html"'}), 0);
   assert.equal(await held({'chatExport.htmlGallery':'"full"', 'chatExport.exportKind':'"html"'}), folded.length);
   // A folded picture that stands alone in the answer too keeps its file there (1.3.95: only its name was left).
   // With a width and a shape of its own, as ChatGPT's pictures mostly have, it stands in the text as a mark (1.3.97).
-  for (const size of ['', ',ratio:"4:3",width:"300px"', ',ratio:"4:3",width:"180px"']) for (const storage of [{}, {'chatExport.exportKind':'"html"'}]) {
+  for (const size of ['', ',ratio:"4:3",width:"300px"', ',ratio:"4:3",width:"180px"']) for (const storage of [{'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"zip"'}, {'chatExport.htmlGallery':'"shown"', 'chatExport.exportKind':'"html"'}]) {
     const again = JSON.parse(JSON.stringify(raw)), tail = '__dil.jsx("caption",null,__dilConstants["38"])';let put = 0;
     for (const n of Object.values(again.mapping)) {const dil = n.message?.metadata?.model_dil_v2;if (dil?.code?.includes(tail) && JSON.stringify(dil).includes(folded[0])) {put++;dil.code = dil.code.replace(tail, () => `__dil.jsx("image",{src:${JSON.stringify(folded[0])},alt:"再放一次"${size}}),${tail}`);}}
     assert.equal(put, 1);const d = page((await runExport(again, {html:'single', searchImages:true, storage})).html);
