@@ -430,9 +430,27 @@
     return `${chips.length ? `<div class="attachments">${chips.join('')}</div>` : ''}${pictures.length ? `<div class="user-images">${pictures.join('')}</div>` : ''}${text ? `<div class="bubble">${bubble}</div>` : ''}`;
   }
 
+  // SVGs keep their own colors under the page filter. Restore contrast only on diagram
+  // labels and connectors, leaving artwork, photos and the colors of chart series alone.
+  const diagramInk = scope => {
+    const svg = scope + ' svg', label = svg + ' :is(text,tspan)', line = svg + ':has(text) :is(line,path,polyline,polygon)';
+    const neutral = attr => ['currentColor','black','#000','#000000','#0d0d0d','#333','#333333','#5d5d5d']
+      .map(value => `[${attr}="${value}" i]`).join(',');
+    // A fine outline separates text from lines and light fills behind it. In browsers
+    // with typed attr(), raise dark color lightness while retaining hue and alpha.
+    return `${svg} text:not([stroke]):not([stroke] *):not([fill="none"]){paint-order:stroke fill;stroke:#101010;stroke-width:.16em;stroke-linejoin:round}
+${label}:is(${neutral('fill')}),${svg} text:not([fill]):not([fill] *),
+${svg}:is(${neutral('fill')}) text:not([fill]),${svg} g:is(${neutral('fill')}) text:not([fill]){fill:#f2f2f2}
+${line}:is(${neutral('stroke')}){stroke:#bdbdbd}
+${svg} marker :is(path,polygon):is(${neutral('fill')}){fill:#bdbdbd}
+@supports (fill:oklch(from attr(fill type(<color>)) max(l, 1.1 - l) c h)){
+  ${label}:where([fill^="#"],[fill^="rgb"]):not(:is(${neutral('fill')})){fill:oklch(from attr(fill type(<color>)) max(l, 1.1 - l) c h)}
+  ${line}:where([stroke^="#"],[stroke^="rgb"]):not(:is(${neutral('stroke')})){stroke:oklch(from attr(stroke type(<color>)) max(l, 1 - l) c h)}
+}`;
+  };
+  const preserveMedia = 'html.inverted :is(img,svg,iframe.ab-frame):not(svg *){filter:invert(1)}' + diagramInk('html.inverted .dil-root');
+
   // The frame every card runs in: it asks the page for the renderer and its card, then runs it.
-  // Undo the page filter once per picture, including pictures inside sandboxed cards.
-  const preserveMedia = 'html.inverted :is(img,svg,iframe.ab-frame):not(svg *){filter:invert(1)}';
   const CARD_BOOT = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}@media screen{' + preserveMedia + '}</style></head><body><div id="root"></div><script>'
     + 'addEventListener("message",function(e){if(e.source===parent && (e.data?.type==="dil:init" || e.data?.type==="dil:invert"))document.documentElement.classList.toggle("inverted",!!e.data.inverted);});'
     + 'addEventListener("message",function boot(e){var d=e.data;if(!d||d.type!=="dil:init"||e.source!==parent)return;removeEventListener("message",boot);'
@@ -508,14 +526,17 @@
 
   // Runs in the exported page (not in the extension): starts the card frames and relays their
   // state, sizes the frames, draws the maps when online, and handles copy, zoom and "open".
-  function pageController(gunzip) {
+  function pageController(gunzip, shadowInk = '') {
     const frames = [];
-    // Frozen widgets use shadow DOM. The custom property crosses that boundary.
+    const widgetStyles = [];
+    // Frozen widgets have their own shadow stylesheets.
     for (const widget of document.querySelectorAll('.fz')) {
       if (!widget.shadowRoot) continue;
       const style = document.createElement('style');
-      style.textContent = ':is(img,svg):not(svg *){filter:var(--export-media-filter,none)}';
+      style.textContent = '@media screen{:is(img,svg):not(svg *){filter:invert(1)}' + shadowInk + '}';
+      widgetStyles.push(style);
       widget.shadowRoot.append(style);
+      style.disabled = !document.documentElement.classList.contains('inverted');
     }
     const invert = document.querySelector('header.top .invert-colors');
     if (invert) {
@@ -553,6 +574,7 @@
         if (moved && e.detail) return;
         const active = document.documentElement.classList.toggle('inverted');
         invert.setAttribute('aria-pressed', String(active));
+        for (const style of widgetStyles) style.disabled = !active;
         for (const {frame} of frames) frame.contentWindow?.postMessage({type:'dil:invert', inverted:active}, '*');
       };
     }
@@ -752,7 +774,7 @@ body{margin:0;background:#fff;color:var(--text);font:16px/26px ui-sans-serif,-ap
   /* The viewport scrollbar is outside the root filter. Nested scrollbars are inverted with the content. */
   html.inverted{color-scheme:dark;scrollbar-color:#686868 #0c0c0c}
   html.inverted body{color-scheme:light;scrollbar-color:auto}
-  html.inverted{filter:invert(1);min-height:100%;--export-media-filter:invert(1)}
+  html.inverted{filter:invert(1);min-height:100%}
   html.inverted,html.inverted body{background:rgb(243, 243, 243)}
   /* User bubbles #303030, code #242424 and quote rules #555 after inversion. */
   html.inverted .turn.user{--bubble:#cfcfcf}
@@ -1122,7 +1144,7 @@ ${sections}
 ${notes}
 </div>
 ${packedData ? `<script type="application/gzip" id="export-data">${packedData}</script>` : `<script type="application/json" id="export-data">${jsonScript(data)}</script>`}
-${runtimeScript}<script>(${pageController})(${gunzip});</script>
+${runtimeScript}<script>(${pageController})(${gunzip}, ${jsonScript(diagramInk(':host'))});</script>
 </body>
 </html>
 `;

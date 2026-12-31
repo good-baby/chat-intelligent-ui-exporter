@@ -954,3 +954,17 @@ test('each prompt heads its own exchange in both DOM and heading outlines', asyn
     assert.ok(groups.every(g => g.id.includes(g.querySelector('h2').textContent) && g.querySelector('.turn.assistant')));
   }
 });
+
+test('diagram labels and strokes receive screen-only contrast rules in static and live cards', () => {
+  const {PAGE_CSS, CARD_BOOT} = require('../extension/html-export');
+  for (const css of [PAGE_CSS, page(CARD_BOOT).querySelector('style').textContent]) {
+    const start = css.indexOf('html.inverted .dil-root svg :is(text,tspan)');
+    assert.ok(start > css.indexOf('@media screen{') && start > 0);
+    const rules = css.slice(start, css.indexOf('@supports', start));
+    assert.ok(rules.includes('[fill="currentColor" i]'));
+    assert.ok(rules.includes('{fill:#f2f2f2}'));
+    assert.ok(rules.includes('[stroke="black" i]'));
+    assert.ok(rules.includes('{stroke:#bdbdbd}'));
+    assert.ok(!rules.includes('rect'));
+  }
+});
